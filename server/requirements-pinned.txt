@@ -1,0 +1,48 @@
+# SURI Phase 1 - Pinned Dependency Versions
+# Tested with Python 3.9, 3.10, 3.11, 3.12
+# Last Updated: January 2026
+
+# Core Web Framework (Stable LTS)
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# Computer Vision & Image Processing
+opencv-python==4.8.1.78
+numpy==1.26.4  # Compatible with Python 3.12
+
+# Data Serialization & Validation
+pydantic==2.5.0
+pydantic-settings==2.1.0
+python-multipart==0.0.6
+
+# ONNX Runtime (CPU + GPU support via auto-detection)
+# Updated to 1.23.2 for opset 21 support (required for SURI models)
+# For CPU-only: use onnxruntime==1.23.2
+# For GPU (NVIDIA CUDA 12.x): pip install onnxruntime-gpu==1.23.2
+onnxruntime==1.23.2
+
+# Numerical & Scientific Computing
+scipy==1.11.4
+
+# Face Tracking Dependencies
+lap==0.5.12  # Updated to version with pre-built wheels for Python 3.12
+
+# Database & Migrations (Async-compatible)
+sqlalchemy[asyncio]==2.0.23
+alembic==1.12.1
+aiosqlite==0.19.0
+
+# Unique ID Generation (Database)
+ulid==1.1.0
+
+# Build Tools (Optional - for PyInstaller)
+pyinstaller==6.3.0
+
+# Windows-specific (Only on Windows)
+pywin32-ctypes==0.2.0; sys_platform == 'win32'
+
+# Development Tools (Optional - not required for Phase 1)
+# pytest==7.4.3
+# black==23.12.0
+# pylint==3.0.3
+# mypy==1.7.1

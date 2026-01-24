@@ -1,0 +1,112 @@
+{
+  "timestamp": "2026-01-24T13:30:26.940359",
+  "duration_seconds": 2.229869,
+  "enabled_features": {
+    "depth_estimation": true,
+    "decision_engine": true,
+    "explainability": true
+  },
+  "tests": [
+    {
+      "name": "Config Imports",
+      "status": "PASS",
+      "details": "All config modules importable",
+      "timestamp": "2026-01-24T13:30:26.997559"
+    },
+    {
+      "name": "Depth Default Safe",
+      "status": "PASS",
+      "details": "Disabled by default for zero overhead",
+      "timestamp": "2026-01-24T13:30:26.997997"
+    },
+    {
+      "name": "Core Module Imports",
+      "status": "PASS",
+      "details": "All phase modules load",
+      "timestamp": "2026-01-24T13:30:26.998818"
+    },
+    {
+      "name": "Explainability Import",
+      "status": "PASS",
+      "details": "Module loads successfully",
+      "timestamp": "2026-01-24T13:30:26.999222"
+    },
+    {
+      "name": "Depth Module Import",
+      "status": "PASS",
+      "details": "Module loads, MiDaS lazy-loaded",
+      "timestamp": "2026-01-24T13:30:26.999627"
+    },
+    {
+      "name": "Decision Engine Import",
+      "status": "PASS",
+      "details": "Module loads successfully",
+      "timestamp": "2026-01-24T13:30:27.000058"
+    },
+    {
+      "name": "verify_setup.py",
+      "status": "PASS",
+      "details": "Completed without error",
+      "timestamp": "2026-01-24T13:30:28.321921"
+    },
+    {
+      "name": "verify_phase3.py",
+      "status": "FAIL",
+      "details": "Exit code 1",
+      "timestamp": "2026-01-24T13:30:28.594886"
+    },
+    {
+      "name": "verify_phase4.py",
+      "status": "FAIL",
+      "details": "Exit code 1",
+      "timestamp": "2026-01-24T13:30:29.159072"
+    },
+    {
+      "name": "Depth Feature Extraction",
+      "status": "PASS",
+      "details": "variance=0.040",
+      "timestamp": "2026-01-24T13:30:29.169002"
+    },
+    {
+      "name": "Decision Fusion",
+      "status": "PASS",
+      "details": "ACCEPT (conf=79.2%)",
+      "timestamp": "2026-01-24T13:30:29.169176"
+    },
+    {
+      "name": "Decision Serialization",
+      "status": "PASS",
+      "details": "to_json() works",
+      "timestamp": "2026-01-24T13:30:29.169304"
+    },
+    {
+      "name": "Performance (Decision)",
+      "status": "PASS",
+      "details": "0.03ms avg",
+      "timestamp": "2026-01-24T13:30:29.169921"
+    },
+    {
+      "name": "Invalid Signal Detection",
+      "status": "PASS",
+      "details": "Out-of-range detected",
+      "timestamp": "2026-01-24T13:30:29.170038"
+    },
+    {
+      "name": "Missing Signal Handling",
+      "status": "PASS",
+      "details": "Works without depth",
+      "timestamp": "2026-01-24T13:30:29.170124"
+    },
+    {
+      "name": "Low Signal Rejection",
+      "status": "PASS",
+      "details": "Rejected as expected",
+      "timestamp": "2026-01-24T13:30:29.170199"
+    }
+  ],
+  "summary": {
+    "total": 16,
+    "passed": 14,
+    "failed": 2
+  }
+}

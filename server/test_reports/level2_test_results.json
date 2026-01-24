@@ -1,0 +1,103 @@
+{
+  "timestamp": "2026-01-23T21:00:44.600019",
+  "duration_seconds": 0.083186,
+  "total_tests": 5,
+  "passed_tests": 5,
+  "test_results": [
+    {
+      "test_case": "LIVE_GENUINE",
+      "timestamp": "2026-01-23T21:00:44.667069",
+      "input_scores": {
+        "recognition": 0.92,
+        "liveness": 0.88,
+        "depth": null
+      },
+      "depth_features": null,
+      "decision": {
+        "final_decision": "ACCEPT",
+        "fused_score": 0.9035294117647059,
+        "confidence": 0.9035294117647059,
+        "rejection_reasons": []
+      },
+      "expected_decision": "ACCEPT",
+      "status": "PASS"
+    },
+    {
+      "test_case": "PRINTED_PHOTO",
+      "timestamp": "2026-01-23T21:00:44.671276",
+      "input_scores": {
+        "recognition": 0.85,
+        "liveness": 0.35,
+        "depth": null
+      },
+      "depth_features": null,
+      "decision": {
+        "final_decision": "REJECT",
+        "fused_score": 0.0,
+        "confidence": 0.0,
+        "rejection_reasons": [
+          "Liveness too low (0.35 < 0.4)"
+        ]
+      },
+      "expected_decision": "REJECT",
+      "status": "PASS"
+    },
+    {
+      "test_case": "VIDEO_REPLAY",
+      "timestamp": "2026-01-23T21:00:44.674742",
+      "input_scores": {
+        "recognition": 0.88,
+        "liveness": 0.42,
+        "depth": null
+      },
+      "depth_features": null,
+      "decision": {
+        "final_decision": "REJECT",
+        "fused_score": 0.6905882352941176,
+        "confidence": 0.6905882352941176,
+        "rejection_reasons": []
+      },
+      "expected_decision": "REJECT",
+      "status": "PASS"
+    },
+    {
+      "test_case": "LOW_QUALITY",
+      "timestamp": "2026-01-23T21:00:44.681819",
+      "input_scores": {
+        "recognition": 0.72,
+        "liveness": 0.65,
+        "depth": null
+      },
+      "depth_features": null,
+      "decision": {
+        "final_decision": "REJECT",
+        "fused_score": 0.6911764705882352,
+        "confidence": 0.6911764705882352,
+        "rejection_reasons": []
+      },
+      "expected_decision": "REJECT",
+      "status": "PASS"
+    },
+    {
+      "test_case": "NO_FACE",
+      "timestamp": "2026-01-23T21:00:44.682798",
+      "input_scores": {
+        "recognition": 0.15,
+        "liveness": 0.1,
+        "depth": null
+      },
+      "depth_features": null,
+      "decision": {
+        "final_decision": "REJECT",
+        "fused_score": 0.0,
+        "confidence": 0.0,
+        "rejection_reasons": [
+          "Liveness too low (0.10 < 0.4)",
+          "Recognition too low (0.15 < 0.5)"
+        ]
+      },
+      "expected_decision": "REJECT",
+      "status": "PASS"
+    }
+  ]
+}

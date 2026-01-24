@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "skipLibCheck": true,
+    "strict": true,
+    "outDir": "../../dist-electron/electron",
+    "baseUrl": "..",
+    "paths": {
+      "../services/*": ["../services/*"]
+    }
+  },
+  "include": ["preload.ts"]
+}

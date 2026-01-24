@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Authentication Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        /* Video feed area */
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            aspect-ratio: 4 / 3;
+            max-height: 400px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* Status display */
+        .status-bar {
+            background: #f5f5f5;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .status-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #333;
+            min-width: 120px;
+        }
+
+        .status-value {
+            color: #666;
+            text-align: right;
+            flex: 1;
+        }
+
+        .status-value.success {
+            color: #27ae60;
+            font-weight: 600;
+        }
+
+        .status-value.error {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .status-value.warning {
+            color: #f39c12;
+            font-weight: 600;
+        }
+
+        /* Decision display */
+        .decision-box {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .decision-box.accept {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            color: #155724;
+            display: block;
+        }
+
+        .decision-box.reject {
+            background: #f8d7da;
+            border: 2px solid #dc3545;
+            color: #721c24;
+            display: block;
+        }
+
+        .decision-label {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .decision-score {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .decision-explanation {
+            font-size: 12px;
+            margin-top: 8px;
+            font-style: italic;
+        }
+
+        /* Control buttons */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .controls.full {
+            grid-template-columns: 1fr;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #e8e8e8;
+            color: #333;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-success {
+            background: #27ae60;
+            color: white;
+        }
+
+        /* Mode selector */
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .mode-btn.active {
+            border-color: #667eea;
+            background: #f0f4ff;
+            color: #667eea;
+        }
+
+        /* Messages */
+        .message {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .message.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        /* Progress */
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e8e8e8;
+            border-radius: 3px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* Config info */
+        .config-info {
+            font-size: 11px;
+            color: #888;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+
+        .feature-tag {
+            display: inline-block;
+            background: #e8e8e8;
+            padding: 2px 8px;
+            border-radius: 3px;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+
+        .feature-tag.enabled {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .content {
+                padding: 15px;
+            }
+
+            .controls {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 18px;
+            }
+
+            .decision-label {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎭 Biometric Authentication Demo</h1>
+            <p>Biometric Authentication Live Demo</p>
+        </div>
+
+        <div class="content">
+            <!-- Message Area -->
+            <div id="message" class="message"></div>
+
+            <!-- Mode Selector -->
+            <div class="mode-selector">
+                <button class="mode-btn active" data-mode="enrollment">📝 Enrollment</button>
+                <button class="mode-btn" data-mode="authentication">✓ Authentication</button>
+            </div>
+
+            <!-- ENROLLMENT SECTION -->
+            <div id="section-enrollment" class="section active">
+                <h2 style="margin-bottom: 15px;">Face Enrollment</h2>
+                <p style="color: #666; margin-bottom: 15px; font-size: 14px;">
+                    Capture 5 frames of your face. Keep your face centered and well-lit.
+                </p>
+
+                <div class="video-container">
+                    <canvas id="canvas-enrollment"></canvas>
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-row">
+                        <span class="status-label">State:</span>
+                        <span class="status-value" id="enrollment-state">Idle</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Face Detected:</span>
+                        <span class="status-value" id="enrollment-face">No</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Liveness:</span>
+                        <span class="status-value" id="enrollment-liveness">--</span>
+                    </div>
+                    <div id="enrollment-depth-row" class="status-row" style="display: none;">
+                        <span class="status-label">Depth:</span>
+                        <span class="status-value" id="enrollment-depth">--</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Frames Captured:</span>
+                        <span class="status-value" id="enrollment-frames">0 / 5</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="enrollment-progress"></div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-primary" id="btn-enrollment-start">Start Camera</button>
+                    <button class="btn-secondary" id="btn-enrollment-stop">Stop Camera</button>
+                    <button class="btn-success" id="btn-enrollment-capture" disabled>
+                        Capture Frame
+                    </button>
+                </div>
+                <div class="controls full">
+                    <button class="btn-success" id="btn-enrollment-submit" disabled>
+                        Submit Enrollment
+                    </button>
+                </div>
+            </div>
+
+            <!-- AUTHENTICATION SECTION -->
+            <div id="section-authentication" class="section">
+                <h2 style="margin-bottom: 15px;">Face Authentication</h2>
+                <p style="color: #666; margin-bottom: 15px; font-size: 14px;">
+                    Look at the camera for authentication. Decision updates in real-time.
+                </p>
+
+                <div class="video-container">
+                    <canvas id="canvas-authentication"></canvas>
+                </div>
+
+                <div class="decision-box" id="decision-box">
+                    <div class="decision-label" id="decision-label">--</div>
+                    <div class="decision-score" id="decision-score">Score: --</div>
+                    <div class="decision-explanation" id="decision-explanation"></div>
+                </div>
+
+                <div class="status-bar">
+                    <div class="status-row">
+                        <span class="status-label">State:</span>
+                        <span class="status-value" id="auth-state">Idle</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Face Detected:</span>
+                        <span class="status-value" id="auth-face">No</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Liveness:</span>
+                        <span class="status-value" id="auth-liveness">--</span>
+                    </div>
+                    <div id="auth-depth-row" class="status-row" style="display: none;">
+                        <span class="status-label">Depth:</span>
+                        <span class="status-value" id="auth-depth">--</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Recognition:</span>
+                        <span class="status-value" id="auth-recognition">--</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Decision:</span>
+                        <span class="status-value" id="auth-decision">--</span>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-primary" id="btn-auth-start">Start Camera</button>
+                    <button class="btn-secondary" id="btn-auth-stop">Stop Camera</button>
+                </div>
+            </div>
+
+            <!-- Configuration Info -->
+            <div class="config-info">
+                <strong>Active Features:</strong><br>
+                <span class="feature-tag" id="feature-depth">Depth Estimation</span>
+                <span class="feature-tag" id="feature-decision">Decision Engine</span>
+                <span class="feature-tag" id="feature-explain">Explainability</span>
+            </div>
+
+            <!-- Database Management -->
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd;">
+                <div style="display: flex; gap: 10px; justify-content: space-between;">
+                    <button class="btn-secondary" id="btn-check-enrollment">
+                        Check Enrollment
+                    </button>
+                    <button class="btn-danger" id="btn-reset-database">
+                        Reset Database
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================================================================
+        // STATE MANAGEMENT
+        // ================================================================
+
+        const state = {
+            currentMode: 'enrollment',
+            enrollmentSession: null,
+            authenticationSession: null,
+            cameraActive: false,
+            enrollmentFrames: 0,
+            enrollmentMaxFrames: 5,
+            config: null,
+            isEnrolled: false,
+            authCaptureInterval: null,
+            lastAuthFrameTime: 0,
+            authFrameInterval: 750,  // milliseconds between frames
+            authWatchdogTimer: null,  // Watchdog timer for 2-second timeout
+            authFramesSent: 0,  // Counter for debugging
+            authSessionStartTime: 0,  // Track session start for watchdog
+        };
+
+        const UI = {
+            canvas: {
+                enrollment: document.getElementById('canvas-enrollment'),
+                authentication: document.getElementById('canvas-authentication'),
+            },
+            message: document.getElementById('message'),
+        };
+
+        // ================================================================
+        // CONFIGURATION
+        // ================================================================
+
+        async function loadConfig() {
+            try {
+                const response = await fetch('/demo/config');
+                state.config = await response.json();
+                updateFeatureTags();
+                return true;
+            } catch (error) {
+                console.error('Failed to load config:', error);
+                return false;
+            }
+        }
+
+        function updateFeatureTags() {
+            const features = state.config.features;
+            
+            document.getElementById('feature-depth').classList.toggle(
+                'enabled', features.depth
+            );
+            document.getElementById('feature-decision').classList.toggle(
+                'enabled', features.decision_engine
+            );
+            document.getElementById('feature-explain').classList.toggle(
+                'enabled', features.explainability
+            );
+
+            // Show/hide depth rows
+            if (!features.depth) {
+                document.getElementById('enrollment-depth-row').style.display = 'none';
+                document.getElementById('auth-depth-row').style.display = 'none';
+            } else {
+                document.getElementById('enrollment-depth-row').style.display = 'flex';
+                document.getElementById('auth-depth-row').style.display = 'flex';
+            }
+        }
+
+        // ================================================================
+        // MESSAGE DISPLAY
+        // ================================================================
+
+        function showMessage(text, type = 'info') {
+            const msg = UI.message;
+            msg.textContent = text;
+            msg.className = `message show ${type}`;
+            setTimeout(() => {
+                msg.classList.remove('show');
+            }, 5000);
+        }
+
+        // ================================================================
+        // MODE SWITCHING
+        // ================================================================
+
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.mode;
+                switchMode(mode);
+            });
+        });
+
+        function switchMode(mode) {
+            state.currentMode = mode;
+
+            // Update UI
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.toggle('active', section.id === `section-${mode}`);
+            });
+
+            // Stop any active camera
+            stopCamera();
+        }
+
+        // ================================================================
+        // CAMERA ACCESS
+        // ================================================================
+
+        let stream = null;
+        let videoElement = null;
+        let videoContext = null;
+        let canvasElement = null;
+
+        async function startCamera(canvasId) {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false,
+                });
+
+                canvasElement = document.getElementById(canvasId);
+                videoContext = canvasElement.getContext('2d');
+                
+                // Create or reuse video element
+                if (!videoElement) {
+                    videoElement = document.createElement('video');
+                    videoElement.setAttribute('playsinline', 'true');
+                }
+                
+                videoElement.srcObject = stream;
+                await videoElement.play();
+
+                // Wait for video to be ready
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => reject(new Error('Video metadata timeout')), 5000);
+                    videoElement.onloadedmetadata = () => {
+                        clearTimeout(timeout);
+                        canvasElement.width = videoElement.videoWidth;
+                        canvasElement.height = videoElement.videoHeight;
+                        console.log(`📹 Camera ready: ${canvasElement.width}x${canvasElement.height}`);
+                        resolve();
+                    };
+                });
+
+                state.cameraActive = true;
+                updateCameraUI();
+
+                // Start continuous video display loop
+                const displayLoop = () => {
+                    if (!state.cameraActive) return;
+
+                    // Draw video frame to canvas for display
+                    if (videoElement.readyState === videoElement.HAVE_ENOUGH_DATA) {
+                        videoContext.drawImage(videoElement, 0, 0);
+                    }
+
+                    // Continue loop
+                    requestAnimationFrame(displayLoop);
+                };
+
+                displayLoop();
+                showMessage('Camera started', 'success');
+                return true;  // Indicate success
+
+            } catch (error) {
+                console.error('Camera access denied:', error);
+                showMessage('Camera access denied. Please check permissions.', 'error');
+                return false;  // Indicate failure
+            }
+        }
+
+        function stopCamera() {
+            state.cameraActive = false;
+            
+            // Stop authentication auto-capture loop
+            if (state.authCaptureInterval) {
+                clearInterval(state.authCaptureInterval);
+                state.authCaptureInterval = null;
+                console.log('🛑 Authentication auto-capture stopped');
+            }
+            
+            // Clear watchdog timer
+            if (state.authWatchdogTimer) {
+                clearTimeout(state.authWatchdogTimer);
+                state.authWatchdogTimer = null;
+                console.log('⏱️  Watchdog timer cleared');
+            }
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            if (videoElement) {
+                videoElement.srcObject = null;
+            }
+            updateCameraUI();
+        }
+
+        function updateCameraUI() {
+            const isEnrollment = state.currentMode === 'enrollment';
+            const suffix = isEnrollment ? 'enrollment' : 'auth';
+
+            document.getElementById(`btn-${suffix}-start`).disabled = state.cameraActive;
+            document.getElementById(`btn-${suffix}-stop`).disabled = !state.cameraActive;
+
+            // Enable/disable capture button for enrollment
+            if (isEnrollment) {
+                document.getElementById('btn-enrollment-capture').disabled = !state.cameraActive;
+            }
+        }
+
+        function startAuthenticationWatchdog() {
+            // If no frames sent within 2 seconds, log fatal error
+            state.authWatchdogTimer = setTimeout(() => {
+                console.error('❌❌❌ FATAL: No authentication frames sent within 2 seconds of session start');
+                console.error('Diagnostics:');
+                console.error('  - cameraActive: ' + state.cameraActive);
+                console.error('  - authenticationSession: ' + (state.authenticationSession ? 'exists' : 'null'));
+                console.error('  - authCaptureInterval: ' + (state.authCaptureInterval ? 'running' : 'null'));
+                console.error('  - authFramesSent: ' + state.authFramesSent);
+                console.error('  - Canvas: ' + (document.getElementById('canvas-authentication') ? 'exists' : 'missing'));
+                const canvas = document.getElementById('canvas-authentication');
+                if (canvas) {
+                    console.error('  - Canvas dimensions: ' + canvas.width + 'x' + canvas.height);
+                }
+                showMessage('❌ FATAL: Authentication frames not being sent. Check console for diagnostics.', 'error');
+            }, 2000);
+            console.log('⏱️  Watchdog timer started (2 second timeout)');
+        }
+
+        // ================================================================
+        // ENROLLMENT FLOW
+        // ================================================================
+
+        async function startEnrollmentSession() {
+            try {
+                console.log('Starting enrollment session...');
+                
+                const response = await fetch('/demo/enrollment/start?user_id=demo_user', {
+                    method: 'POST',
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    const errorMsg = data.detail || 'Failed to start enrollment';
+                    console.error('Enrollment start failed:', data);
+                    showMessage(`❌ Error: ${errorMsg}`, 'error');
+                    return;
+                }
+
+                // Success - enrollment session created
+                state.enrollmentSession = data;
+                state.enrollmentFrames = 0;
+                
+                // Reset UI
+                document.getElementById('enrollment-frames').textContent = '0 / 5';
+                document.getElementById('enrollment-progress').style.width = '0%';
+                document.getElementById('enrollment-face').textContent = 'Waiting...';
+                document.getElementById('enrollment-face').classList.remove('success');
+                document.getElementById('btn-enrollment-submit').disabled = true;
+
+                console.log('Enrollment session started:', data.session_id);
+                showMessage('📷 Enrollment started. Keep your face centered.', 'info');
+                await startCamera('canvas-enrollment');
+
+            } catch (error) {
+                console.error('Enrollment start error:', error);
+                showMessage(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function captureEnrollmentFrame() {
+            if (!state.cameraActive || !state.enrollmentSession) {
+                showMessage('Camera not running or enrollment not started', 'error');
+                return;
+            }
+
+            try {
+                // Capture current video frame from canvas
+                const canvas = document.getElementById('canvas-enrollment');
+                const imageData = canvas.toDataURL('image/jpeg', 0.9);
+                const base64 = imageData.split(',')[1];
+
+                // Send to backend for processing
+                const response = await fetch(
+                    `/demo/enrollment/frame?session_id=${state.enrollmentSession.session_id}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image_base64: base64 })
+                    }
+                );
+
+                if (!response.ok) {
+                    showMessage('Frame submission failed', 'error');
+                    return;
+                }
+
+                const data = await response.json();
+
+                // Update UI with frame results
+                if (data.detection.success) {
+                    showMessage('✓ Frame accepted!', 'success');
+                    document.getElementById('enrollment-face').classList.add('success');
+                    document.getElementById('enrollment-face').textContent = '✓ Yes';
+                } else {
+                    showMessage('✗ Frame rejected: No face detected', 'error');
+                    document.getElementById('enrollment-face').classList.remove('success');
+                    document.getElementById('enrollment-face').textContent = 'No';
+                }
+
+                // Update liveness if available
+                if (data.liveness.score !== null) {
+                    const score = (data.liveness.score * 100).toFixed(0);
+                    const cls = data.liveness.score > 0.5 ? 'success' : 'error';
+                    document.getElementById('enrollment-liveness').textContent = `${score}% (${data.liveness.status})`;
+                    document.getElementById('enrollment-liveness').className = `status-value ${cls}`;
+                }
+
+                // Update frame counter
+                if (data.enrollment.collected_frames > 0) {
+                    state.enrollmentFrames = data.enrollment.collected_frames;
+                    document.getElementById('enrollment-frames').textContent =
+                        `${data.enrollment.collected_frames} / 5`;
+                    document.getElementById('enrollment-progress').style.width =
+                        `${(data.enrollment.collected_frames / 5) * 100}%`;
+                }
+
+                // Enable submit if complete
+                if (data.enrollment.is_complete) {
+                    document.getElementById('btn-enrollment-submit').disabled = false;
+                    showMessage('✓ Enrollment complete! Click "Submit Enrollment" to finalize.', 'success');
+                }
+
+                // Draw bounding box
+                if (data.detection.success && data.detection.bbox.length === 4) {
+                    drawBbox(document.getElementById('canvas-enrollment'), data.detection.bbox, 'green');
+                }
+
+            } catch (error) {
+                console.error('Capture error:', error);
+                showMessage(`Capture error: ${error.message}`, 'error');
+            }
+        }
+
+        async function processEnrollmentFrame(base64) {
+            if (!state.enrollmentSession) return;
+
+            try {
+                const response = await fetch(
+                    `/demo/enrollment/frame?session_id=${state.enrollmentSession.session_id}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image_base64: base64 })
+                    }
+                );
+
+                if (!response.ok) return;
+
+                const data = await response.json();
+
+                // Update UI
+                document.getElementById('enrollment-state').textContent = data.state;
+
+                if (data.detection.success) {
+                    document.getElementById('enrollment-face').classList.add('success');
+                    document.getElementById('enrollment-face').textContent = '✓ Yes';
+                } else {
+                    document.getElementById('enrollment-face').classList.remove('success');
+                    document.getElementById('enrollment-face').textContent = 'No';
+                }
+
+                if (data.liveness.score !== null) {
+                    const score = (data.liveness.score * 100).toFixed(0);
+                    const cls = data.liveness.score > 0.5 ? 'success' : 'error';
+                    document.getElementById('enrollment-liveness').textContent = `${score}% (${data.liveness.status})`;
+                    document.getElementById('enrollment-liveness').className = `status-value ${cls}`;
+                }
+
+                if (data.depth.enabled && data.depth.score !== null) {
+                    const score = (data.depth.score * 100).toFixed(0);
+                    const cls = data.depth.score > 0.3 ? 'success' : 'error';
+                    document.getElementById('enrollment-depth').textContent = `${score}%`;
+                    document.getElementById('enrollment-depth').className = `status-value ${cls}`;
+                }
+
+                // Draw bounding box
+                if (data.detection.success && data.detection.bbox.length === 4) {
+                    drawBbox(document.getElementById('canvas-enrollment'), data.detection.bbox, 'green');
+                }
+
+                // Update frames
+                if (data.enrollment.collected_frames > 0) {
+                    state.enrollmentFrames = data.enrollment.collected_frames;
+                    document.getElementById('enrollment-frames').textContent =
+                        `${data.enrollment.collected_frames} / 5`;
+                    document.getElementById('enrollment-progress').style.width =
+                        `${(data.enrollment.collected_frames / 5) * 100}%`;
+                }
+
+                // Enable submit if complete
+                if (data.enrollment.is_complete) {
+                    document.getElementById('btn-enrollment-submit').disabled = false;
+                    showMessage('✓ Enough frames captured. Click "Submit" to finalize.', 'success');
+                }
+
+            } catch (error) {
+                console.error('Frame processing error:', error);
+            }
+        }
+
+        async function finalizeEnrollment() {
+            if (!state.enrollmentSession) {
+                showMessage('No active enrollment session', 'error');
+                return;
+            }
+
+            try {
+                console.log('Finalizing enrollment...');
+                stopCamera();
+                
+                // Send to new /enrollment/submit endpoint
+                const response = await fetch(
+                    `/demo/enrollment/submit?session_id=${state.enrollmentSession.session_id}`,
+                    { method: 'POST' }
+                );
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    // Backend returned error
+                    const errorMsg = data.detail || data.reason || 'Submission failed';
+                    console.error('Enrollment submit error:', data);
+                    showMessage(`❌ Enrollment failed: ${errorMsg}`, 'error');
+                    return;
+                }
+
+                // Success response
+                if (data.status === 'success' && data.enrolled) {
+                    console.log('Enrollment successful:', data);
+                    
+                    // Update UI state
+                    state.enrollmentSession = null;
+                    state.isEnrolled = true;
+                    
+                    // Update buttons
+                    document.getElementById('btn-enrollment-submit').disabled = true;
+                    document.getElementById('btn-auth-start').disabled = false;
+                    document.getElementById('btn-enrollment-start').disabled = false;
+                    
+                    // Show success banner
+                    showMessage(`✅ Enrollment successful! User ${data.user_id} enrolled with ${data.embedding_dim}-dim embedding.`, 'success');
+                } else {
+                    showMessage('Unexpected response format', 'error');
+                }
+
+            } catch (error) {
+                console.error('Enrollment finalization error:', error);
+                showMessage(`❌ Finalization error: ${error.message}`, 'error');
+            }
+        }
+
+        // ================================================================
+        // AUTHENTICATION FLOW
+        // ================================================================
+
+        async function startAuthenticationSession() {
+            try {
+                // === CHECK ENROLLMENT STATE (Frontend) ===
+                if (!state.isEnrolled) {
+                    showMessage('❌ Please complete enrollment first', 'error');
+                    document.getElementById('btn-auth-start').disabled = true;
+                    return;
+                }
+
+                console.log('Starting authentication session for user: demo_user');
+                
+                // === CALL BACKEND (Backend validates enrollment) ===
+                const response = await fetch('/demo/authentication/start?user_id=demo_user', {
+                    method: 'POST',
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    // Backend returned error (user not enrolled in backend)
+                    const errorMsg = data.detail || 'Not enrolled';
+                    console.error('Authentication start failed:', data);
+                    showMessage(`❌ Authentication failed: ${errorMsg}`, 'error');
+                    
+                    // Sync frontend state with backend
+                    state.isEnrolled = false;
+                    document.getElementById('btn-auth-start').disabled = true;
+                    return;
+                }
+
+                // Success - authentication session started
+                state.authenticationSession = data;
+                state.authenticationFrames = 0;
+                
+                console.log('Authentication session started:', data.session_id);
+                showMessage('🔐 Authentication started. Keep your face centered.', 'info');
+                
+                // Wait for camera to be ready
+                const cameraReady = await startCamera('canvas-authentication');
+                
+                if (!cameraReady) {
+                    console.error('❌ FATAL: Camera failed to initialize');
+                    showMessage('❌ Camera initialization failed', 'error');
+                    state.authenticationSession = null;
+                    return;
+                }
+                
+                // === START AUTO-CAPTURE LOOP ===
+                // Session start time for watchdog
+                state.authSessionStartTime = Date.now();
+                state.authFramesSent = 0;
+                startAuthenticationAutocapture();
+                
+                // Start watchdog timer: alert if no frames within 2 seconds
+                startAuthenticationWatchdog();
+
+            } catch (error) {
+                console.error('Authentication start error:', error);
+                showMessage(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        function startAuthenticationAutocapture() {
+            // === MANDATORY VALIDATION ===
+            // Prevent duplicate capture loops
+            if (state.authCaptureInterval) {
+                console.error('❌ FATAL: Authentication auto-capture already running (duplicate detected)');
+                return;
+            }
+            
+            // Verify cameraStream exists
+            if (!state.cameraActive) {
+                console.error('❌ FATAL: Camera not active - cannot start auto-capture');
+                return;
+            }
+            
+            // Verify authSessionId exists
+            if (!state.authenticationSession || !state.authenticationSession.session_id) {
+                console.error('❌ FATAL: No valid authentication session - cannot start auto-capture');
+                return;
+            }
+            
+            // Verify canvas is ready
+            const canvas = document.getElementById('canvas-authentication');
+            if (!canvas) {
+                console.error('❌ FATAL: Canvas element not found');
+                return;
+            }
+            if (canvas.width <= 0 || canvas.height <= 0) {
+                console.error('❌ FATAL: Canvas dimensions invalid: ' + canvas.width + 'x' + canvas.height);
+                return;
+            }
+
+            // === ALL VALIDATIONS PASSED ===
+            console.log('✅ AUTH LOOP STARTED (Validations: cameraActive=true, sessionId=' + state.authenticationSession.session_id.substring(0, 8) + '..., canvas=' + canvas.width + 'x' + canvas.height + ')');
+            
+            // Start interval to capture frames periodically
+            state.authCaptureInterval = setInterval(() => {
+                // Double-check we should still be capturing
+                if (!state.cameraActive || !state.authenticationSession) {
+                    clearInterval(state.authCaptureInterval);
+                    state.authCaptureInterval = null;
+                    if (state.authWatchdogTimer) {
+                        clearTimeout(state.authWatchdogTimer);
+                        state.authWatchdogTimer = null;
+                    }
+                    console.log('🛑 Authentication auto-capture stopped (session ended)');
+                    return;
+                }
+
+                // Capture current frame from canvas
+                const canvas = document.getElementById('canvas-authentication');
+                if (!canvas) {
+                    console.error('❌ Canvas missing during capture');
+                    return;
+                }
+                
+                if (canvas.width <= 0 || canvas.height <= 0) {
+                    console.error('❌ Canvas dimensions invalid during capture: ' + canvas.width + 'x' + canvas.height);
+                    return;
+                }
+                
+                const imageData = canvas.toDataURL('image/jpeg', 0.9);
+                if (!imageData || imageData.length < 100) {
+                    console.error('❌ Canvas draw failed - imageData too small');
+                    return;
+                }
+                
+                const base64 = imageData.split(',')[1];
+                if (!base64 || base64.length <= 0) {
+                    console.error('❌ Base64 encoding failed');
+                    return;
+                }
+                
+                // Send frame to backend
+                sendAuthenticationFrame(base64);
+            }, state.authFrameInterval);
+        }
+
+        async function sendAuthenticationFrame(base64) {
+            if (!state.authenticationSession) return;
+            
+            // Validate frame data before sending
+            if (!base64 || base64.length <= 0) {
+                console.error('❌ Invalid base64 frame data');
+                return;
+            }
+
+            try {
+                state.authFramesSent++;
+                // Clear watchdog on first frame sent
+                if (state.authFramesSent === 1 && state.authWatchdogTimer) {
+                    clearTimeout(state.authWatchdogTimer);
+                    state.authWatchdogTimer = null;
+                    console.log('✅ First frame sent - watchdog cleared');
+                }
+                
+                console.log('📤 Sending authentication frame #' + state.authFramesSent + ' (size: ' + (base64.length / 1024).toFixed(1) + 'KB)');
+                
+                const response = await fetch(
+                    `/demo/authentication/frame?session_id=${state.authenticationSession.session_id}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image_base64: base64 })
+                    }
+                );
+
+                if (!response.ok) {
+                    console.warn('❌ Frame submission returned status ' + response.status);
+                    return;
+                }
+
+                const data = await response.json();
+                console.log('✅ Frame #' + state.authFramesSent + ' response received');
+
+                // Process the response
+                processAuthenticationFrameResponse(data);
+
+            } catch (error) {
+                console.error('❌ Frame send error:', error);
+            }
+        }
+
+        function processAuthenticationFrameResponse(data) {
+            // === UPDATE FACE DETECTED IMMEDIATELY ===
+            if (data.detection.success) {
+                document.getElementById('auth-face').classList.add('success');
+                document.getElementById('auth-face').textContent = '✓ Yes';
+                console.log('✅ Face detected in frame #' + state.authFramesSent);
+            } else {
+                document.getElementById('auth-face').classList.remove('success');
+                document.getElementById('auth-face').textContent = 'No';
+            }
+
+            // Update state
+            document.getElementById('auth-state').textContent = data.state;
+
+            if (data.liveness.score !== null) {
+                const score = (data.liveness.score * 100).toFixed(0);
+                const cls = data.liveness.score > 0.5 ? 'success' : 'error';
+                document.getElementById('auth-liveness').textContent = `${score}%`;
+                document.getElementById('auth-liveness').className = `status-value ${cls}`;
+            }
+
+            if (data.depth.enabled && data.depth.score !== null) {
+                const score = (data.depth.score * 100).toFixed(0);
+                const cls = data.depth.score > 0.3 ? 'success' : 'error';
+                document.getElementById('auth-depth').textContent = `${score}%`;
+                document.getElementById('auth-depth').className = `status-value ${cls}`;
+            }
+
+            if (data.recognition.score !== null) {
+                const score = (data.recognition.score * 100).toFixed(0);
+                const cls = data.recognition.score > 0.5 ? 'success' : 'error';
+                document.getElementById('auth-recognition').textContent = `${score}%`;
+                document.getElementById('auth-recognition').className = `status-value ${cls}`;
+            }
+
+            // === STOP LOOP ONLY ON ACCEPT OR REJECT ===
+            // Never stop on UNKNOWN or errors
+            if (data.decision.decision === 'ACCEPT' || data.decision.decision === 'REJECT') {
+                console.log('✅ DECISION MADE: ' + data.decision.decision + ' (after ' + state.authFramesSent + ' frames)');
+                
+                // Stop auto-capture loop
+                if (state.authCaptureInterval) {
+                    clearInterval(state.authCaptureInterval);
+                    state.authCaptureInterval = null;
+                    console.log('🛑 Authentication auto-capture stopped (decision made)');
+                }
+                
+                // Stop watchdog
+                if (state.authWatchdogTimer) {
+                    clearTimeout(state.authWatchdogTimer);
+                    state.authWatchdogTimer = null;
+                }
+
+                // Update decision box
+                const decisionBox = document.getElementById('decision-box');
+                decisionBox.className = `decision-box ${data.decision.decision === 'ACCEPT' ? 'accept' : 'reject'}`;
+
+                document.getElementById('decision-label').textContent = data.decision.decision;
+                document.getElementById('decision-score').textContent =
+                    `Confidence: ${(data.decision.fused_score * 100).toFixed(1)}%`;
+                document.getElementById('decision-explanation').textContent =
+                    data.decision.explanation || '';
+
+                document.getElementById('auth-decision').textContent = data.decision.decision;
+                const cls = data.decision.decision === 'ACCEPT' ? 'success' : 'error';
+                document.getElementById('auth-decision').className = `status-value ${cls}`;
+                
+                // Show result message
+                if (data.decision.decision === 'ACCEPT') {
+                    showMessage('✅ Authentication successful! Face recognized.', 'success');
+                } else {
+                    showMessage('❌ Authentication failed. Face not recognized.', 'error');
+                }
+            } else if (data.decision.decision === 'UNKNOWN') {
+                // Continue - do NOT stop on UNKNOWN
+                console.log('⏳ Decision still UNKNOWN after frame #' + state.authFramesSent);
+            }
+
+            // Draw bounding box
+            if (data.detection.success && data.detection.bbox.length === 4) {
+                const canvas = document.getElementById('canvas-authentication');
+                const color = data.decision.decision === 'ACCEPT' ? 'green' : 'red';
+                drawBbox(canvas, data.detection.bbox, color);
+            }
+        }
+
+        async function processAuthenticationFrame(base64) {
+            // This function is now split into sendAuthenticationFrame and processAuthenticationFrameResponse
+            // Kept for backward compatibility if needed
+            if (!state.authenticationSession) return;
+
+            try {
+                const response = await fetch(
+                    `/demo/authentication/frame?session_id=${state.authenticationSession.session_id}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image_base64: base64 })
+                    }
+                );
+
+                if (!response.ok) return;
+
+                const data = await response.json();
+                processAuthenticationFrameResponse(data);
+
+            } catch (error) {
+                console.error('Frame processing error:', error);
+            }
+        }
+
+        // ================================================================
+        // VISUALIZATION
+        // ================================================================
+
+        function drawBbox(canvas, bbox, color = 'green') {
+            const ctx = canvas.getContext('2d');
+            const [x1, y1, x2, y2] = bbox;
+
+            // Scale to canvas
+            const scaleX = canvas.width / 640;  // Assume input 640x480
+            const scaleY = canvas.height / 480;
+
+            const sx1 = x1 * scaleX;
+            const sy1 = y1 * scaleY;
+            const sx2 = x2 * scaleX;
+            const sy2 = y2 * scaleY;
+
+            // Draw rectangle
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(sx1, sy1, sx2 - sx1, sy2 - sy1);
+        }
+
+        // ================================================================
+        // DATABASE MANAGEMENT
+        // ================================================================
+
+        async function checkEnrollment() {
+            try {
+                const response = await fetch('/demo/database/persons');
+                const data = await response.json();
+                const persons = data.persons.join(', ') || 'None';
+                showMessage(`Enrolled users: ${persons}`, 'info');
+            } catch (error) {
+                showMessage(`Error checking enrollment: ${error.message}`, 'error');
+            }
+        }
+
+        async function resetDatabase() {
+            if (!confirm('Clear all enrollments? This cannot be undone.')) return;
+
+            try {
+                const response = await fetch('/demo/database/reset', { method: 'POST' });
+                if (!response.ok) throw new Error('Reset failed');
+
+                state.enrollmentFrames = 0;
+                document.getElementById('enrollment-frames').textContent = '0 / 5';
+                document.getElementById('enrollment-progress').style.width = '0%';
+
+                showMessage('✓ Database cleared', 'success');
+            } catch (error) {
+                showMessage(`Reset error: ${error.message}`, 'error');
+            }
+        }
+
+        // ================================================================
+        // EVENT LISTENERS
+        // ================================================================
+
+        document.getElementById('btn-enrollment-start').addEventListener('click', startEnrollmentSession);
+        document.getElementById('btn-enrollment-stop').addEventListener('click', () => stopCamera());
+        document.getElementById('btn-enrollment-capture').addEventListener('click', captureEnrollmentFrame);
+        document.getElementById('btn-enrollment-submit').addEventListener('click', finalizeEnrollment);
+
+        document.getElementById('btn-auth-start').addEventListener('click', startAuthenticationSession);
+        document.getElementById('btn-auth-stop').addEventListener('click', () => stopCamera());
+
+        document.getElementById('btn-check-enrollment').addEventListener('click', checkEnrollment);
+        document.getElementById('btn-reset-database').addEventListener('click', resetDatabase);
+
+        // ================================================================
+        // INITIALIZATION
+        // ================================================================
+
+        async function init() {
+            if (!await loadConfig()) {
+                showMessage('Failed to load configuration', 'error');
+                return;
+            }
+            showMessage('🎭 Demo ready. Start by enrolling your face or authenticating.', 'success');
+        }
+
+        init();
+    </script>
+</body>
+</html>
