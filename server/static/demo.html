@@ -168,9 +168,12 @@
         }
 
         .decision-explanation {
-            font-size: 12px;
-            margin-top: 8px;
-            font-style: italic;
+                margin-top: 8px;
+                font-size: 12px;
+                color: #666;
+                min-height: 20px;
+                max-height: 400px;        /* ← Allow taller panel */
+                overflow-y: auto; 
         }
 
         /* Control buttons */
@@ -963,54 +966,76 @@
                     document.getElementById('btn-auth-start').disabled = true;
                     return;
                 }
-
+            
+                // ✅ FIX 1: Stop camera first and wait before restarting
+                if (state.cameraActive) {
+                    console.log('📷 Stopping camera before authentication...');
+                    await stopCamera();
+                    await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
+                    console.log('📷 Camera stopped - starting authentication session...');
+                }
+            
                 console.log('Starting authentication session for user: demo_user');
-                
+            
                 // === CALL BACKEND (Backend validates enrollment) ===
                 const response = await fetch('/demo/authentication/start?user_id=demo_user', {
                     method: 'POST',
                 });
-
+            
                 const data = await response.json();
-                
+            
                 if (!response.ok) {
-                    // Backend returned error (user not enrolled in backend)
                     const errorMsg = data.detail || 'Not enrolled';
                     console.error('Authentication start failed:', data);
                     showMessage(`❌ Authentication failed: ${errorMsg}`, 'error');
-                    
-                    // Sync frontend state with backend
                     state.isEnrolled = false;
                     document.getElementById('btn-auth-start').disabled = true;
                     return;
                 }
-
+            
                 // Success - authentication session started
                 state.authenticationSession = data;
                 state.authenticationFrames = 0;
-                
+            
                 console.log('Authentication session started:', data.session_id);
                 showMessage('🔐 Authentication started. Keep your face centered.', 'info');
+            
+                // ✅ FIX 2: Try camera with retry logic
+                let cameraReady = false;
+                let retryCount = 0;
+                const maxRetries = 3;
+            
+                while (!cameraReady && retryCount < maxRetries) {
+                    if (retryCount > 0) {
+                        console.log(`📷 Camera retry attempt ${retryCount}/${maxRetries}...`);
+                        await new Promise(resolve => setTimeout(resolve, 1500));
+                    }
                 
-                // Wait for camera to be ready
-                const cameraReady = await startCamera('canvas-authentication');
+                    cameraReady = await startCamera('canvas-authentication');
+                    retryCount++;
                 
+                    if (!cameraReady && retryCount < maxRetries) {
+                        console.warn(`⚠️ Camera attempt ${retryCount} failed, retrying...`);
+                    }
+                }
+            
                 if (!cameraReady) {
-                    console.error('❌ FATAL: Camera failed to initialize');
-                    showMessage('❌ Camera initialization failed', 'error');
+                    console.error('❌ FATAL: Camera failed to initialize after ' + maxRetries + ' attempts');
+                    showMessage('❌ Camera initialization failed. Please refresh the page.', 'error');
                     state.authenticationSession = null;
                     return;
                 }
-                
+            
+                console.log('✅ Camera ready for authentication');
+            
                 // === START AUTO-CAPTURE LOOP ===
-                // Session start time for watchdog
                 state.authSessionStartTime = Date.now();
                 state.authFramesSent = 0;
                 startAuthenticationAutocapture();
-                
-                // Start watchdog timer: alert if no frames within 2 seconds
+            
+                // Start watchdog timer
                 startAuthenticationWatchdog();
-
+            
             } catch (error) {
                 console.error('Authentication start error:', error);
                 showMessage(`❌ Error: ${error.message}`, 'error');
@@ -1176,7 +1201,9 @@
 
             // === STOP LOOP ONLY ON ACCEPT OR REJECT ===
             // Never stop on UNKNOWN or errors
-            if (data.decision.decision === 'ACCEPT' || data.decision.decision === 'REJECT') {
+            if (data.decision.decision === 'ACCEPT' || 
+                data.decision.decision === 'REJECT' ||
+                data.state === 'LIVENESS_FAILED') {
                 console.log('✅ DECISION MADE: ' + data.decision.decision + ' (after ' + state.authFramesSent + ' frames)');
                 
                 // Stop auto-capture loop
@@ -1199,8 +1226,112 @@
                 document.getElementById('decision-label').textContent = data.decision.decision;
                 document.getElementById('decision-score').textContent =
                     `Confidence: ${(data.decision.fused_score * 100).toFixed(1)}%`;
-                document.getElementById('decision-explanation').textContent =
-                    data.decision.explanation || '';
+                const explainDiv = document.getElementById('decision-explanation');
+                const exp = data.explainability;
+
+                if (exp) {
+                    const isAccept = data.decision.decision === 'ACCEPT';
+
+                    // Build signals HTML
+                    const livenessSignal = exp.signals?.liveness;
+                    const recognitionSignal = exp.signals?.recognition;
+                    const depthSignal = exp.signals?.depth;
+
+                    const livenessColor = livenessSignal?.status?.includes('✅') ? '#28a745' : '#dc3545';
+                    const recognitionColor = recognitionSignal?.status?.includes('✅') ? '#28a745' : '#dc3545';
+
+                    // Build reasons list
+                    const reasonsHTML = exp.reasons?.map(r => 
+                        `<li style="color: ${r.includes('✅') ? '#28a745' : '#dc3545'}; 
+                                    margin: 4px 0;">
+                            ${r}
+                         </li>`
+                    ).join('') || '';
+                     
+                    explainDiv.innerHTML = `
+                        <div style="margin-top: 12px; padding: 12px; 
+                                    background: #f8f9fa; border-radius: 8px;
+                                    border-left: 4px solid ${isAccept ? '#28a745' : '#dc3545'};">
+
+                            <div style="font-weight: bold; margin-bottom: 10px; 
+                                        color: #333; font-size: 13px;">
+                                📊 Why this decision?
+                            </div>
+
+                            <!-- Liveness Signal -->
+                            <div style="display: flex; justify-content: space-between; 
+                                        align-items: center; margin-bottom: 6px;
+                                        padding: 6px 8px; background: white; 
+                                        border-radius: 5px;">
+                                <span style="font-size: 12px; color: #666;">
+                                    🎭 Liveness
+                                </span>
+                                <span style="font-size: 12px; font-weight: bold; 
+                                             color: ${livenessColor};">
+                                    ${livenessSignal?.status || 'N/A'} 
+                                    &nbsp;|&nbsp; 
+                                    ${livenessSignal?.value?.toFixed(1) || '?'}%
+                                </span>
+                            </div>
+                            <div style="font-size: 11px; color: #888; 
+                                        margin: -4px 0 8px 8px; font-style: italic;">
+                                ${livenessSignal?.detail || ''}
+                            </div>
+
+                            <!-- Recognition Signal -->
+                            <div style="display: flex; justify-content: space-between; 
+                                        align-items: center; margin-bottom: 6px;
+                                        padding: 6px 8px; background: white; 
+                                        border-radius: 5px;">
+                                <span style="font-size: 12px; color: #666;">
+                                    👤 Recognition
+                                </span>
+                                <span style="font-size: 12px; font-weight: bold; 
+                                             color: ${recognitionColor};">
+                                    ${recognitionSignal?.status || 'N/A'} 
+                                    &nbsp;|&nbsp; 
+                                    ${recognitionSignal?.value?.toFixed(1) || '?'}%
+                                </span>
+                            </div>
+                            <div style="font-size: 11px; color: #888; 
+                                        margin: -4px 0 8px 8px; font-style: italic;">
+                                ${recognitionSignal?.detail || ''}
+                            </div>
+                        
+                            <!-- Depth Signal (if enabled) -->
+                            ${depthSignal?.value !== null && depthSignal?.value !== undefined ? `
+                            <div style="display: flex; justify-content: space-between; 
+                                        align-items: center; margin-bottom: 6px;
+                                        padding: 6px 8px; background: white; 
+                                        border-radius: 5px;">
+                                <span style="font-size: 12px; color: #666;">
+                                    📐 Depth
+                                </span>
+                                <span style="font-size: 12px; font-weight: bold; color: #666;">
+                                    ${depthSignal?.status || 'N/A'}
+                                    &nbsp;|&nbsp;
+                                    ${depthSignal?.value?.toFixed(1) || '?'}%
+                                </span>
+                            </div>` : ''}
+
+                            <!-- Reasons -->
+                            <div style="margin-top: 10px; padding: 8px; 
+                                        background: white; border-radius: 5px;">
+                                <div style="font-size: 12px; font-weight: bold; 
+                                            color: #333; margin-bottom: 5px;">
+                                    📋 Reasons:
+                                </div>
+                                <ul style="margin: 0; padding-left: 18px; 
+                                           list-style-type: disc;">
+                                    ${reasonsHTML}
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Fallback if no explainability data
+                    explainDiv.textContent = data.decision.explanation || '';
+                }
 
                 document.getElementById('auth-decision').textContent = data.decision.decision;
                 const cls = data.decision.decision === 'ACCEPT' ? 'success' : 'error';

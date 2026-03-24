@@ -630,7 +630,6 @@ async def authentication_frame(session_id: str, request: FrameRequest):
         }
         
                 # === STEP 2: CHECK LIVENESS ===
-                # === STEP 2: CHECK LIVENESS ===
         if not liveness:
             response["error"] = "Liveness detector not available"
         else:
@@ -651,10 +650,8 @@ async def authentication_frame(session_id: str, request: FrameRequest):
                     logit_diff = liveness_info.get("logit_diff", 0.0)
 
                     # ✅ Convert logit_diff → proper probability (0.0 to 1.0)
-                    # sigmoid(logit_diff) gives probability of being real
                     import math
                     liveness_score = 1.0 / (1.0 + math.exp(-logit_diff))
-                    # Now: 240% logit → proper 0.0-1.0 probability ✅
 
                     # Log for debugging
                     logger.info(
@@ -666,24 +663,53 @@ async def authentication_frame(session_id: str, request: FrameRequest):
                     response["liveness"]["score"] = liveness_score
                     response["liveness"]["is_real"] = is_real
 
-                    # ✅ Use is_real (already uses correct threshold from config)
                     if not is_real:
                         response["state"] = "LIVENESS_FAILED"
-                        response["decision"]["final_decision"] = "REJECT"
-                        response["decision"]["fused_score"] = liveness_score
+
+                        # ✅ FIXED: use "decision" key not "final_decision"
+                        response["decision"]["decision"] = "REJECT"
+                        response["decision"]["fused_score"] = float(liveness_score)
                         response["decision"]["explanation"] = (
-                            f"🚨 Spoof detected! "
-                            f"(probability={liveness_score:.3f}, "
-                            f"logit_diff={logit_diff:.3f})"
+                            f"Spoof detected (confidence: {liveness_score*100:.1f}%)"
                         )
                         response["liveness"]["status"] = "spoof"
+
+                        # ✅ ADD explainability for rejection
+                        response["explainability"] = {
+                            "decision": "REJECT",
+                            "signals": {
+                                "liveness": {
+                                    "status": "❌ FAILED",
+                                    "value": round(liveness_score * 100, 1),
+                                    "detail": (
+                                        f"Face appears spoofed "
+                                        f"(only {liveness_score*100:.1f}% real confidence)"
+                                    )
+                                },
+                                "recognition": {
+                                    "status": "⚪ SKIPPED",
+                                    "value": None,
+                                    "detail": "Skipped - liveness check failed first"
+                                },
+                                "depth": {
+                                    "status": "⚪ DISABLED",
+                                    "value": None,
+                                    "detail": "Depth estimation not enabled"
+                                }
+                            },
+                            "reasons": [
+                                f"❌ Liveness failed - possible photo/video attack detected "
+                                f"(only {liveness_score*100:.1f}% real confidence)"
+                            ]
+                        }
+
                         logger.warning(
                             f"🚨 SPOOF DETECTED: "
                             f"probability={liveness_score:.3f}, "
                             f"logit_diff={logit_diff:.3f}"
                         )
-                        # ✅ Stop here - don't proceed to recognition!
-                        return response
+                        return response  # ✅ Stop here!
+
                     else:
                         response["liveness"]["status"] = "live"
                         logger.info(
@@ -696,6 +722,29 @@ async def authentication_frame(session_id: str, request: FrameRequest):
                     logger.warning("⚠️ No liveness results - treating as spoof")
                     response["liveness"]["status"] = "unknown"
                     response["state"] = "LIVENESS_FAILED"
+                    response["decision"]["decision"] = "REJECT"  # ✅ Fixed key
+                    response["decision"]["fused_score"] = 0.0
+                    response["explainability"] = {
+                        "decision": "REJECT",
+                        "signals": {
+                            "liveness": {
+                                "status": "❌ FAILED",
+                                "value": 0.0,
+                                "detail": "No face detected by liveness model"
+                            },
+                            "recognition": {
+                                "status": "⚪ SKIPPED",
+                                "value": None,
+                                "detail": "Skipped - liveness check failed"
+                            },
+                            "depth": {
+                                "status": "⚪ DISABLED",
+                                "value": None,
+                                "detail": "Depth estimation not enabled"
+                            }
+                        },
+                        "reasons": ["❌ No liveness result - treating as spoof for safety"]
+                    }
                     return response
 
             except Exception as e:
@@ -763,7 +812,7 @@ async def authentication_frame(session_id: str, request: FrameRequest):
             diff = current_embedding - enrolled_embedding
             l2_distance = np.sqrt(np.sum(diff ** 2))
             # Convert distance to similarity (0-1)
-            recognition_score = max(0.0, 1.0 - (l2_distance / 2.0))  # Normalized
+            recognition_score = max(0.0, 1.0 - (float(l2_distance) / 2.0))  # Normalized
             
             response["recognition"]["score"] = float(recognition_score)
         
@@ -772,50 +821,111 @@ async def authentication_frame(session_id: str, request: FrameRequest):
             response["error"] = f"Recognition error: {str(e)}"
             return response
         
-        # === STEP 5: MAKE DECISION ===
+                # === STEP 5: MAKE DECISION ===
         response["state"] = "DECISION_MADE"
         
         decision_label = "UNKNOWN"
         fused_score = 0.0
         explanation = ""
-        
+        RECOGNITION_THRESHOLD = 0.5
+
         if ENABLE_DECISION_ENGINE and decision_engine:
             try:
                 decision = decision_engine.make_decision(
-                    recognition_score=recognition_score,
-                    liveness_score=liveness_score,
-                    depth_score=depth_score,
+                    recognition_score=float(recognition_score),
+                    liveness_score=float(liveness_score),
+                    depth_score=float(depth_score) if depth_score is not None else None,
                     face_id=user_id,
                 )
-                
-                decision_label = decision.decision
-                fused_score = decision.fused_score
-                
-                if ENABLE_EXPLAINABILITY:
+
+                # ✅ FIX: Check correct attribute name
+                if hasattr(decision, 'decision'):
+                    decision_label = decision.decision
+                elif hasattr(decision, 'label'):
+                    decision_label = decision.label
+                elif hasattr(decision, 'result'):
+                    decision_label = decision.result
+                else:
+                    # Fallback if attribute not found
+                    decision_label = "ACCEPT" if float(recognition_score) > RECOGNITION_THRESHOLD else "REJECT"
+
+                if hasattr(decision, 'fused_score'):
+                    fused_score = float(decision.fused_score)
+                elif hasattr(decision, 'score'):
+                    fused_score = float(decision.score)
+                else:
+                    fused_score = float(recognition_score)
+
+                if ENABLE_EXPLAINABILITY and hasattr(decision, 'explanation'):
                     explanation = decision.explanation
-                
+
             except Exception as e:
                 logger.warning(f"Decision engine failed: {e}, using fallback")
-                # Fallback to simple threshold
-                RECOGNITION_THRESHOLD = 0.5
-                decision_label = "ACCEPT" if recognition_score > RECOGNITION_THRESHOLD else "REJECT"
-                fused_score = recognition_score
+                decision_label = "ACCEPT" if float(recognition_score) > RECOGNITION_THRESHOLD else "REJECT"
+                fused_score = float(recognition_score)
         else:
-            # Simple fallback decision
-            RECOGNITION_THRESHOLD = 0.5
-            decision_label = "ACCEPT" if recognition_score > RECOGNITION_THRESHOLD else "REJECT"
-            fused_score = recognition_score
-        
+            decision_label = "ACCEPT" if float(recognition_score) > RECOGNITION_THRESHOLD else "REJECT"
+            fused_score = float(recognition_score)
+
         response["decision"]["decision"] = decision_label
         response["decision"]["fused_score"] = float(fused_score)
         response["decision"]["explanation"] = explanation
-        
+
+        # ✅ ADD EXPLAINABILITY - tells user WHY decision was made
+        reasons = []
+        if decision_label == "ACCEPT":
+            reasons.append(f"✅ Face is real ({liveness_score*100:.1f}% liveness confidence)")
+            reasons.append(f"✅ Identity matched ({recognition_score*100:.1f}% similarity)")
+        else:
+            if not is_real:
+                reasons.append(
+                    f"❌ Liveness failed - possible photo/video attack "
+                    f"(only {liveness_score*100:.1f}% real confidence)"
+                )
+            if float(recognition_score) <= RECOGNITION_THRESHOLD:
+                reasons.append(
+                    f"❌ Face not recognized "
+                    f"(similarity {recognition_score*100:.1f}% "
+                    f"below {RECOGNITION_THRESHOLD*100:.0f}% threshold)"
+                )
+
+        response["explainability"] = {
+            "decision": decision_label,
+            "signals": {
+                "liveness": {
+                    "status": "✅ PASSED" if is_real else "❌ FAILED",
+                    "value": round(liveness_score * 100, 1),
+                    "detail": (
+                        f"Face appears {'real' if is_real else 'spoofed'} "
+                        f"({liveness_score*100:.1f}% confidence)"
+                    )
+                },
+                "recognition": {
+                    "status": (
+                        "✅ MATCHED" if float(recognition_score) > RECOGNITION_THRESHOLD
+                        else "❌ NO MATCH"
+                    ),
+                    "value": round(float(recognition_score) * 100, 1),
+                    "detail": (
+                        f"Face similarity: {recognition_score*100:.1f}% "
+                        f"(threshold: {RECOGNITION_THRESHOLD*100:.0f}%)"
+                    )
+                },
+                "depth": {
+                    "status": "⚪ DISABLED" if not ENABLE_DEPTH_ESTIMATION else "✅ ENABLED",
+                    "value": round(float(depth_score) * 100, 1) if depth_score else None,
+                    "detail": "Depth estimation not enabled" if not ENABLE_DEPTH_ESTIMATION else f"Depth score: {depth_score:.3f}"
+                }
+            },
+            "reasons": reasons
+        }
+
         session["last_decision"] = response["decision"]
-        
         logger.info(f"Authentication decision: {decision_label} (score: {fused_score:.3f})")
-        
+        logger.info(f"📊 Explainability: {reasons}")
+
         return response
-    
+
     except HTTPException:
         raise
     except Exception as e:
