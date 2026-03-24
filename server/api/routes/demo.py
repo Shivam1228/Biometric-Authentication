@@ -7,6 +7,7 @@ Uses core pipeline as-is, no modifications.
 """
 
 import logging
+from urllib import response
 import uuid
 import time
 import json
@@ -628,31 +629,78 @@ async def authentication_frame(session_id: str, request: FrameRequest):
             "confidence": face.get("conf", 0.0),
         }
         
-        # === STEP 2: CHECK LIVENESS ===
+                # === STEP 2: CHECK LIVENESS ===
+                # === STEP 2: CHECK LIVENESS ===
         if not liveness:
             response["error"] = "Liveness detector not available"
-            return response
-        
-        try:
-            liveness_score = liveness.score(image, face)
-            response["liveness"]["score"] = float(liveness_score)
-            
-            LIVENESS_THRESHOLD = 0.5
-            if liveness_score < LIVENESS_THRESHOLD:
-                response["state"] = "LIVENESS_CHECK"
-                response["decision"]["decision"] = "REJECT"
-                response["decision"]["fused_score"] = liveness_score
-                response["decision"]["explanation"] = f"Spoof detected (liveness: {liveness_score:.3f})"
-                response["liveness"]["status"] = "spoof"
-                session["last_decision"] = response["decision"]
-                return response
-            
-            response["liveness"]["status"] = "live"
-        
-        except Exception as e:
-            logger.error(f"Liveness check failed: {e}")
-            response["error"] = f"Liveness check error: {str(e)}"
-            return response
+        else:
+            try:
+                liveness_results = liveness.detect_faces(image, faces)
+
+                liveness_score = 0.0  # default - assume spoof
+                is_real = False
+
+                if liveness_results and len(liveness_results) > 0:
+                    first_face = liveness_results[0]
+                    liveness_info = first_face.get("liveness", {})
+
+                    # ✅ Get the actual decision flag
+                    is_real = liveness_info.get("is_real", False)
+
+                    # ✅ Get logit_diff for proper sigmoid conversion
+                    logit_diff = liveness_info.get("logit_diff", 0.0)
+
+                    # ✅ Convert logit_diff → proper probability (0.0 to 1.0)
+                    # sigmoid(logit_diff) gives probability of being real
+                    import math
+                    liveness_score = 1.0 / (1.0 + math.exp(-logit_diff))
+                    # Now: 240% logit → proper 0.0-1.0 probability ✅
+
+                    # Log for debugging
+                    logger.info(
+                        f"Liveness: is_real={is_real}, "
+                        f"logit_diff={logit_diff:.3f}, "
+                        f"probability={liveness_score:.3f} ({liveness_score*100:.1f}%)"
+                    )
+
+                    response["liveness"]["score"] = liveness_score
+                    response["liveness"]["is_real"] = is_real
+
+                    # ✅ Use is_real (already uses correct threshold from config)
+                    if not is_real:
+                        response["state"] = "LIVENESS_FAILED"
+                        response["decision"]["final_decision"] = "REJECT"
+                        response["decision"]["fused_score"] = liveness_score
+                        response["decision"]["explanation"] = (
+                            f"🚨 Spoof detected! "
+                            f"(probability={liveness_score:.3f}, "
+                            f"logit_diff={logit_diff:.3f})"
+                        )
+                        response["liveness"]["status"] = "spoof"
+                        logger.warning(
+                            f"🚨 SPOOF DETECTED: "
+                            f"probability={liveness_score:.3f}, "
+                            f"logit_diff={logit_diff:.3f}"
+                        )
+                        # ✅ Stop here - don't proceed to recognition!
+                        return response
+                    else:
+                        response["liveness"]["status"] = "live"
+                        logger.info(
+                            f"✅ Liveness PASSED: "
+                            f"probability={liveness_score:.3f} ({liveness_score*100:.1f}%)"
+                        )
+
+                else:
+                    # No liveness results - treat as spoof for safety
+                    logger.warning("⚠️ No liveness results - treating as spoof")
+                    response["liveness"]["status"] = "unknown"
+                    response["state"] = "LIVENESS_FAILED"
+                    return response
+
+            except Exception as e:
+                logger.error(f"Liveness check failed: {e}")
+                response["error"] = f"Liveness check error: {str(e)}"
         
         # === STEP 3: CHECK DEPTH (IF ENABLED) ===
         depth_score = None

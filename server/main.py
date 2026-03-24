@@ -8,9 +8,11 @@ from fastapi.staticfiles import StaticFiles
 
 from core.lifespan import lifespan
 from api.endpoints import router
+from api.routes import demo
 from middleware.cors import setup_cors
 from config.logging_config import get_logging_config
 from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse
 from fastapi import Request
 
 if not logging.getLogger().handlers:
@@ -30,6 +32,7 @@ setup_cors(app)
 
 # Include API router
 app.include_router(router)
+app.include_router(demo.router, prefix="/demo", tags=["demo"])
 
 # Mount static files for demo UI
 static_dir = Path(__file__).parent / "static"
@@ -52,11 +55,14 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
+# REPLACE the current root endpoint with this:
 @app.get("/")
 async def root():
-    """Health check endpoint"""
+    """Serve the demo UI"""
+    demo_file = Path(__file__).parent / "static" / "demo.html"
+    if demo_file.exists():
+        return FileResponse(str(demo_file))
     return {"message": "Face Detection API is running", "status": "healthy"}
-
 
 @app.get("/models")
 async def get_available_models():
